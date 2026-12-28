@@ -1,0 +1,7 @@
+COMO COMPILAR
+1. Descarga el MDK de Forge 1.20.1 (47.4.x) desde files.minecraftforge.net y descomprimilo.
+2. Borra la carpeta src del MDK y copia la carpeta src de este zip.
+3. En gradle.properties cambia: mod_id=eligealdea  y  mod_group_id=com.luca.eligealdea
+4. Con Java 17, en esa carpeta: gradlew build
+5. El jar queda en build/libs (usa el que NO dice "sources").
+Config: config/eligealdea-common.toml
