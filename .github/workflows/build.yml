@@ -1,0 +1,37 @@
+name: Compilar mod
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Preparar el MDK de Forge
+        run: |
+          V=1.20.1-47.4.10
+          curl -fL -o mdk.zip "https://maven.minecraftforge.net/net/minecraftforge/forge/$V/forge-$V-mdk.zip"
+          unzip -q mdk.zip -d mdk
+          rm -rf mdk/src
+          cp -r src mdk/src
+          sed -i 's/^mod_id=.*/mod_id=eligealdea/' mdk/gradle.properties
+          sed -i 's/^mod_group_id=.*/mod_group_id=com.luca.eligealdea/' mdk/gradle.properties
+
+      - name: Compilar
+        working-directory: mdk
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elige-tu-aldea
+          path: mdk/build/libs/*.jar
