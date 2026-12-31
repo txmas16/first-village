@@ -13,24 +13,31 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
 
-      - name: Preparar el MDK de NeoForge
-        run: |
-          git clone --depth 1 https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle mdk
-          rm -rf mdk/src
-          cp -r src mdk/src
-          sed -i 's/^mod_id=.*/mod_id=firstvillage/' mdk/gradle.properties
-          sed -i 's/^mod_group_id=.*/mod_group_id=com.firstvillage/' mdk/gradle.properties
-          sed -i 's/^mod_version=.*/mod_version=1.0.0/' mdk/gradle.properties
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
 
       - name: Compilar
-        working-directory: mdk
+        run: gradle build --no-daemon
+
+      # if it fails, prints the real method names of the game to fix the code
+      - name: Datos para corregir errores
+        if: failure()
         run: |
-          chmod +x gradlew
-          ./gradlew build --no-daemon
+          JAR=""
+          for j in $(find ~/.gradle .gradle -name '*.jar' 2>/dev/null); do
+            if unzip -l "$j" 2>/dev/null | grep -q 'net/minecraft/client/gui/Gui.class'; then JAR="$j"; break; fi
+          done
+          echo "JAR=$JAR"
+          for c in client.gui.Gui client.gui.GuiGraphicsExtractor client.gui.components.AbstractButton \
+                   client.gui.screens.Screen world.level.levelgen.structure.Structure world.level.ChunkPos \
+                   server.level.ServerLevel world.level.gamerules.GameRules world.level.StructureManager; do
+            javap -cp "$JAR" net.minecraft.$c || true
+          done
 
       - uses: actions/upload-artifact@v4
         with:
-          name: firstvillage-neoforge-1.21.1
-          path: mdk/build/libs/*.jar
+          name: firstvillage-fabric-26.3
+          path: build/libs/*.jar
