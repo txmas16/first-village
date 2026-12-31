@@ -11,7 +11,9 @@ public class ClientHandler {
         Minecraft mc = Minecraft.getInstance();
         if (!mc.isRunning()) {
             choice.complete(-1);
-        } else if (!(mc.gui.screen() instanceof VillageScreen)) {
+        } else if (mc.gui.screen() instanceof VillageScreen screen) {
+            screen.pollMouse();
+        } else {
             mc.gui.setScreen(new VillageScreen(Bridge.options));
         }
     }
