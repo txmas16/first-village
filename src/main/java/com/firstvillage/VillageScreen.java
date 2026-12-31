@@ -55,6 +55,7 @@ public class VillageScreen extends Screen {
     private int sy(int artY) { return Math.round(top + artY * scale); }
 
     private void pick(int index) {
+        if (picked) return;
         picked = true;
         clearWidgets();
         ClientHandler.chosen(index);
@@ -99,6 +100,36 @@ public class VillageScreen extends Screen {
         g.pose().scale(scale, scale);
         g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0, 0, w, h, w, h, tint);
         g.pose().popMatrix();
+    }
+
+    private boolean mouseWasDown = true;
+
+    // vanilla doesn't deliver clicks while the world is loading, so read the mouse directly
+    void pollMouse() {
+        var x = new float[1];
+        var y = new float[1];
+        boolean down;
+        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+            var px = stack.mallocFloat(1);
+            var py = stack.mallocFloat(1);
+            down = (org.lwjgl.sdl.SDLMouse.SDL_GetMouseState(px, py) & 1) != 0; // left button
+            x[0] = px.get(0);
+            y[0] = py.get(0);
+        }
+        boolean clicked = down && !mouseWasDown;
+        mouseWasDown = down;
+        if (!clicked || picked) return;
+
+        var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+        double mouseX = x[0] * (double) window.getGuiScaledWidth() / window.getScreenWidth();
+        double mouseY = y[0] * (double) window.getGuiScaledHeight() / window.getScreenHeight();
+        for (var child : children()) {
+            if (child.isMouseOver(mouseX, mouseY)) {
+                if (child instanceof Card card) pick(card.index);
+                else if (child instanceof NormalSpawn) pick(Bridge.NORMAL_SPAWN);
+                return;
+            }
+        }
     }
 
     @Override public boolean shouldCloseOnEsc() { return false; }
