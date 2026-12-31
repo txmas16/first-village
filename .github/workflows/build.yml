@@ -26,17 +26,11 @@ jobs:
       - name: Datos para corregir errores
         if: failure()
         run: |
-          JAR=""
-          for j in $(find ~/.gradle .gradle -name '*.jar' 2>/dev/null); do
-            if unzip -l "$j" 2>/dev/null | grep -q 'net/minecraft/client/gui/Gui.class'; then JAR="$j"; break; fi
-          done
-          echo "JAR=$JAR"
-          for c in world.level.levelgen.structure.Structure world.level.levelgen.RandomState \
-                   server.MinecraftServer server.level.ServerLevel world.level.chunk.ChunkGenerator \
-                   world.level.biome.BiomeSource 'world.level.biome.Climate$Sampler'; do
-            echo "=== $c"
-            javap -cp "$JAR" "net.minecraft.$c" | grep -iE "class|interface|generate\(|sampler|structure|template|biome" || true
-          done
+          JAR=$(find ~/.gradle -name 'minecraft-merged-deobf-26.3.jar' | head -1)
+          P=net.minecraft.world.level.levelgen.densityfunction
+          unzip -l "$JAR" | grep -i 'SamplerContext' || true
+          javap -p -cp "$JAR" "$P.SamplerContext" || true
+          javap -c -p -cp "$JAR" net.minecraft.world.level.chunk.ChunkGenerator | grep -iE -B8 'createClimateSampler|SamplerContext\.' | head -60 || true
 
       - uses: actions/upload-artifact@v4
         with:
