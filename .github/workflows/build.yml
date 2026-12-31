@@ -13,17 +13,16 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Preparar el MDK de Forge
+      - name: Preparar el MDK de NeoForge
         run: |
-          V=1.20.1-47.4.10
-          curl -fL -o mdk.zip "https://maven.minecraftforge.net/net/minecraftforge/forge/$V/forge-$V-mdk.zip"
-          unzip -q mdk.zip -d mdk
+          git clone --depth 1 https://github.com/NeoForgeMDKs/MDK-1.21.1-ModDevGradle mdk
           rm -rf mdk/src
           cp -r src mdk/src
           sed -i 's/^mod_id=.*/mod_id=firstvillage/' mdk/gradle.properties
           sed -i 's/^mod_group_id=.*/mod_group_id=com.firstvillage/' mdk/gradle.properties
+          sed -i 's/^mod_version=.*/mod_version=1.0.0/' mdk/gradle.properties
 
       - name: Compilar
         working-directory: mdk
@@ -33,5 +32,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: firstvillage
+          name: firstvillage-neoforge-1.21.1
           path: mdk/build/libs/*.jar
