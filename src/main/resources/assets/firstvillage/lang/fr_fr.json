@@ -1,0 +1,14 @@
+{
+  "firstvillage.title": "Choisissez votre point de départ",
+  "firstvillage.choose": "CHOISIR",
+  "firstvillage.entering": "Entrée dans le monde…",
+  "firstvillage.subtitle": "CHOISIS TON VILLAGE DE DÉPART",
+  "firstvillage.normal": "Spawn normal",
+  "firstvillage.biome": "Biome : %s",
+  "firstvillage.mod": "Mod: %s",
+  "structure.minecraft.village_plains": "Village des plaines",
+  "structure.minecraft.village_desert": "Village du désert",
+  "structure.minecraft.village_savanna": "Village de la savane",
+  "structure.minecraft.village_snowy": "Village enneigé",
+  "structure.minecraft.village_taiga": "Village de la taïga"
+}
