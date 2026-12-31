@@ -1,14 +1,15 @@
 package com.firstvillage;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
-import net.neoforged.fml.ModList;
+import net.fabricmc.loader.api.FabricLoader;
 
 import java.util.List;
 
@@ -16,12 +17,12 @@ public class VillageScreen extends Screen {
     // every position below is in pixels of the original design
     private static final int ART_W = 1344, ART_H = 756;
     private static final int CARD_W = 344, CARD_H = 449, CARD_Y = 183, CARD_STEP = 371;
-    private static final int INK = 0x3D2314, CREAM = 0xF5E2B8;
+    private static final int INK = 0xFF3D2314, CREAM = 0xFFF5E2B8;
 
-    private static final ResourceLocation BACKGROUND = texture("background");
-    private static final ResourceLocation CARD = texture("card");
-    private static final ResourceLocation BUTTON = texture("button");
-    private static final ResourceLocation BUTTON_WIDE = texture("button_wide");
+    private static final Identifier BACKGROUND = texture("background");
+    private static final Identifier CARD = texture("card");
+    private static final Identifier BUTTON = texture("button");
+    private static final Identifier BUTTON_WIDE = texture("button_wide");
 
     final List<VillagePicker.Option> data;
     private boolean picked;
@@ -32,8 +33,8 @@ public class VillageScreen extends Screen {
         this.data = data;
     }
 
-    private static ResourceLocation texture(String name) {
-        return ResourceLocation.fromNamespaceAndPath(FirstVillage.ID, "textures/gui/" + name + ".png");
+    private static Identifier texture(String name) {
+        return Identifier.fromNamespaceAndPath(FirstVillage.ID, "textures/gui/" + name + ".png");
     }
 
     @Override protected void init() {
@@ -54,19 +55,15 @@ public class VillageScreen extends Screen {
     private int sy(int artY) { return Math.round(top + artY * scale); }
 
     private void pick(int index) {
+        if (picked) return;
         picked = true;
         clearWidgets();
         ClientHandler.chosen(index);
     }
 
-    // replaces the vanilla blurred background; widgets are drawn after this
-    @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float pt) {
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float pt) {
         g.fill(0, 0, width, height, 0xFF2A180D);
-        g.pose().pushPose();
-        g.pose().translate(left, top, 0);
-        g.pose().scale(scale, scale, 1);
-        g.blit(BACKGROUND, 0, 0, 0, 0, ART_W, ART_H, ART_W, ART_H);
-        g.pose().popPose();
+        image(g, BACKGROUND, 0, 0, ART_W, ART_H);
 
         text(g, Component.translatable("firstvillage.subtitle"), ART_W / 2, 130, 2.7F, CREAM, true, 800);
         if (picked) {
@@ -74,32 +71,65 @@ public class VillageScreen extends Screen {
         }
     }
 
-    private void text(GuiGraphics g, Component text, int artX, int artY, float size,
+    private void text(GuiGraphicsExtractor g, Component text, int artX, int artY, float size,
                       int color, boolean shadow, int maxWidth) {
         text(g, text.getVisualOrderText(), artX, artY, size, color, shadow, maxWidth);
     }
 
     /** Text centered on a point of the design, shrunk only if it doesn't fit in maxWidth. */
-    private void text(GuiGraphics g, FormattedCharSequence line, int artX, int artY, float size,
+    private void text(GuiGraphicsExtractor g, FormattedCharSequence line, int artX, int artY, float size,
                       int color, boolean shadow, int maxWidth) {
         int w = font.width(line);
         // never below 0.75 of the normal font, so small windows stay readable
         float s = Math.max(size * scale, 0.75F);
         if (w * s > maxWidth * scale) s = maxWidth * scale / w;
-        g.pose().pushPose();
-        g.pose().translate(left + artX * scale, top + artY * scale, 0);
-        g.pose().scale(s, s, 1);
-        g.drawString(font, line, -w / 2, -4, color, shadow);
-        g.pose().popPose();
+        g.pose().pushMatrix();
+        g.pose().translate(left + artX * scale, top + artY * scale);
+        g.pose().scale(s, s);
+        g.text(font, line, -w / 2, -4, color, shadow);
+        g.pose().popMatrix();
     }
 
-    private void image(GuiGraphics g, ResourceLocation tex, int artX, int artY, int w, int h) {
-        g.pose().pushPose();
-        g.pose().translate(left + artX * scale, top + artY * scale, 0);
-        g.pose().scale(scale, scale, 1);
-        RenderSystem.enableBlend();
-        g.blit(tex, 0, 0, 0, 0, w, h, w, h);
-        g.pose().popPose();
+    private void image(GuiGraphicsExtractor g, Identifier tex, int artX, int artY, int w, int h) {
+        image(g, tex, artX, artY, w, h, 0xFFFFFFFF);
+    }
+
+    private void image(GuiGraphicsExtractor g, Identifier tex, int artX, int artY, int w, int h, int tint) {
+        g.pose().pushMatrix();
+        g.pose().translate(left + artX * scale, top + artY * scale);
+        g.pose().scale(scale, scale);
+        g.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0, 0, w, h, w, h, tint);
+        g.pose().popMatrix();
+    }
+
+    private boolean mouseWasDown = true;
+
+    // vanilla doesn't deliver clicks while the world is loading, so read the mouse directly
+    void pollMouse() {
+        var x = new float[1];
+        var y = new float[1];
+        boolean down;
+        try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+            var px = stack.mallocFloat(1);
+            var py = stack.mallocFloat(1);
+            down = (org.lwjgl.sdl.SDLMouse.SDL_GetMouseState(px, py) & 1) != 0; // left button
+            x[0] = px.get(0);
+            y[0] = py.get(0);
+        }
+        boolean clicked = down && !mouseWasDown;
+        mouseWasDown = down;
+        if (!clicked || picked) return;
+
+        var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+        double mouseX = x[0] * (double) window.getGuiScaledWidth() / window.getScreenWidth();
+        double mouseY = y[0] * (double) window.getGuiScaledHeight() / window.getScreenHeight();
+        for (var child : children()) {
+            if (child.isMouseOver(mouseX, mouseY)) {
+                if (child instanceof Card card) pick(card.index);
+                else if (child instanceof NormalSpawn) pick(Bridge.NORMAL_SPAWN);
+                return;
+            }
+        }
     }
 
     @Override public boolean shouldCloseOnEsc() { return false; }
@@ -114,7 +144,7 @@ public class VillageScreen extends Screen {
         return out.toString().trim();
     }
 
-    private static Component structureName(ResourceLocation id) {
+    private static Component structureName(Identifier id) {
         return Component.translatableWithFallback(
                 "structure." + id.getNamespace() + "." + id.getPath().replace('/', '.'),
                 pretty(id.getPath()));
@@ -130,9 +160,9 @@ public class VillageScreen extends Screen {
             this.index = index;
         }
 
-        @Override public void onPress() { pick(index); }
+        @Override public void onPress(InputWithModifiers input) { pick(index); }
 
-        @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float pt) {
+        @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float pt) {
             boolean hover = isHoveredOrFocused();
             int y = CARD_Y - (hover ? 8 : 0), mid = artX + CARD_W / 2;
             image(g, CARD, artX, y, CARD_W, CARD_H);
@@ -149,15 +179,13 @@ public class VillageScreen extends Screen {
             Component biome = Component.translatableWithFallback(
                     "biome." + o.biome().getNamespace() + "." + o.biome().getPath().replace('/', '.'),
                     pretty(o.biome().getPath()));
-            String mod = ModList.get().getModContainerById(o.id().getNamespace())
-                    .map(c -> c.getModInfo().getDisplayName()).orElse(o.id().getNamespace());
+            String mod = FabricLoader.getInstance().getModContainer(o.id().getNamespace())
+                    .map(c -> c.getMetadata().getName()).orElse(o.id().getNamespace());
             text(g, Component.translatable("firstvillage.biome", biome), mid, y + 302, 2.2F, INK, false, 290);
             text(g, Component.translatable("firstvillage.mod", mod), mid, y + 332, 2.2F, INK, false, 290);
-            if (hover) g.setColor(1.15F, 1.15F, 1.15F, 1);
-            image(g, BUTTON, mid - 79, y + 354, 158, 50);
-            g.setColor(1, 1, 1, 1);
+            image(g, BUTTON, mid - 79, y + 354, 158, 50, hover ? 0xFFFFFFFF : 0xFFDDDDDD);
             text(g, Component.translatable("firstvillage.choose"), mid, y + 379, 2.7F,
-                    hover ? 0xFFFFA0 : CREAM, true, 140);
+                    hover ? 0xFFFFFFA0 : CREAM, true, 140);
         }
 
         @Override protected void updateWidgetNarration(NarrationElementOutput out) {
@@ -171,14 +199,12 @@ public class VillageScreen extends Screen {
                     Component.translatable("firstvillage.normal"));
         }
 
-        @Override public void onPress() { pick(Bridge.NORMAL_SPAWN); }
+        @Override public void onPress(InputWithModifiers input) { pick(Bridge.NORMAL_SPAWN); }
 
-        @Override protected void renderWidget(GuiGraphics g, int mouseX, int mouseY, float pt) {
+        @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float pt) {
             boolean hover = isHoveredOrFocused();
-            if (hover) g.setColor(1.15F, 1.15F, 1.15F, 1);
-            image(g, BUTTON_WIDE, 559, 668, 227, 50);
-            g.setColor(1, 1, 1, 1);
-            text(g, getMessage(), 672, 693, 2.7F, hover ? 0xFFFFA0 : CREAM, true, 205);
+            image(g, BUTTON_WIDE, 559, 668, 227, 50, hover ? 0xFFFFFFFF : 0xFFDDDDDD);
+            text(g, getMessage(), 672, 693, 2.7F, hover ? 0xFFFFFFA0 : CREAM, true, 205);
         }
 
         @Override protected void updateWidgetNarration(NarrationElementOutput out) {
