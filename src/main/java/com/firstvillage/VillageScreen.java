@@ -103,6 +103,7 @@ public class VillageScreen extends Screen {
     }
 
     private boolean mouseWasDown = true;
+    private double cursorX = -1, cursorY = -1;
 
     // vanilla doesn't deliver clicks while the world is loading, so read the mouse directly
     void pollMouse() {
@@ -116,13 +117,15 @@ public class VillageScreen extends Screen {
             x[0] = px.get(0);
             y[0] = py.get(0);
         }
-        boolean clicked = down && !mouseWasDown;
-        mouseWasDown = down;
-        if (!clicked || picked) return;
-
         var window = net.minecraft.client.Minecraft.getInstance().getWindow();
         double mouseX = x[0] * (double) window.getGuiScaledWidth() / window.getScreenWidth();
         double mouseY = y[0] * (double) window.getGuiScaledHeight() / window.getScreenHeight();
+        cursorX = mouseX;
+        cursorY = mouseY;
+
+        boolean clicked = down && !mouseWasDown;
+        mouseWasDown = down;
+        if (!clicked || picked) return;
         for (var child : children()) {
             if (child.isMouseOver(mouseX, mouseY)) {
                 if (child instanceof Card card) pick(card.index);
@@ -163,7 +166,7 @@ public class VillageScreen extends Screen {
         @Override public void onPress(InputWithModifiers input) { pick(index); }
 
         @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float pt) {
-            boolean hover = isHoveredOrFocused();
+            boolean hover = isMouseOver(cursorX, cursorY) || isFocused();
             int y = CARD_Y - (hover ? 8 : 0), mid = artX + CARD_W / 2;
             image(g, CARD, artX, y, CARD_W, CARD_H);
             // long names go on two lines
@@ -202,7 +205,7 @@ public class VillageScreen extends Screen {
         @Override public void onPress(InputWithModifiers input) { pick(Bridge.NORMAL_SPAWN); }
 
         @Override protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float pt) {
-            boolean hover = isHoveredOrFocused();
+            boolean hover = isMouseOver(cursorX, cursorY) || isFocused();
             image(g, BUTTON_WIDE, 559, 668, 227, 50, hover ? 0xFFFFFFFF : 0xFFDDDDDD);
             text(g, getMessage(), 672, 693, 2.7F, hover ? 0xFFFFFFA0 : CREAM, true, 205);
         }
