@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "firstvillage",
+  "version": "1.0.0",
+  "name": "First Village",
+  "description": "Choose the village or castle where you start.",
+  "license": "All Rights Reserved",
+  "environment": "client",
+  "entrypoints": { "client": ["com.firstvillage.FirstVillage"] },
+  "mixins": ["firstvillage.mixins.json"],
+  "depends": { "fabricloader": ">=0.19.5", "minecraft": "~26.3", "java": ">=25", "fabric-api": "*" }
+}
