@@ -1,6 +1,7 @@
 package com.firstvillage;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -21,9 +22,9 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.server.ServerStartedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -36,14 +37,14 @@ public class VillagePicker {
     private static class State extends SavedData {
         boolean done, move;
         BlockPos spawn = BlockPos.ZERO;
-        static State load(CompoundTag t) {
+        static State load(CompoundTag t, HolderLookup.Provider registries) {
             State s = new State();
             s.done = t.getBoolean("done");
             s.move = t.getBoolean("move");
             s.spawn = BlockPos.of(t.getLong("spawn"));
             return s;
         }
-        @Override public CompoundTag save(CompoundTag t) {
+        @Override public CompoundTag save(CompoundTag t, HolderLookup.Provider registries) {
             t.putBoolean("done", done);
             t.putBoolean("move", move);
             t.putLong("spawn", spawn.asLong());
@@ -52,7 +53,7 @@ public class VillagePicker {
     }
 
     private static State state(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(State::load, State::new, FirstVillage.ID);
+        return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(State::new, State::load), FirstVillage.ID);
     }
 
     // runs while the loading screen is still up, before the player joins
@@ -172,7 +173,7 @@ public class VillagePicker {
         return source.getGenerator().getBiomeSource()
                 .getNoiseBiome(pos.getX() >> 2, y >> 2, pos.getZ() >> 2, source.randomState().sampler())
                 .unwrapKey().map(key -> key.location())
-                .orElse(new ResourceLocation("minecraft", "plains"));
+                .orElse(ResourceLocation.withDefaultNamespace("plains"));
     }
 
     // same weighted pick that world generation does for this chunk

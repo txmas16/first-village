@@ -1,5 +1,6 @@
 package com.firstvillage;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -7,7 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 import java.util.List;
 
@@ -32,7 +33,7 @@ public class VillageScreen extends Screen {
     }
 
     private static ResourceLocation texture(String name) {
-        return new ResourceLocation(FirstVillage.ID, "textures/gui/" + name + ".png");
+        return ResourceLocation.fromNamespaceAndPath(FirstVillage.ID, "textures/gui/" + name + ".png");
     }
 
     @Override protected void init() {
@@ -58,7 +59,8 @@ public class VillageScreen extends Screen {
         ClientHandler.chosen(index);
     }
 
-    @Override public void render(GuiGraphics g, int mouseX, int mouseY, float pt) {
+    // replaces the vanilla blurred background; widgets are drawn after this
+    @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float pt) {
         g.fill(0, 0, width, height, 0xFF2A180D);
         g.pose().pushPose();
         g.pose().translate(left, top, 0);
@@ -70,7 +72,6 @@ public class VillageScreen extends Screen {
         if (picked) {
             text(g, Component.translatable("firstvillage.entering"), ART_W / 2, 400, 3F, CREAM, true, 800);
         }
-        super.render(g, mouseX, mouseY, pt);
     }
 
     private void text(GuiGraphics g, Component text, int artX, int artY, float size,
@@ -96,6 +97,7 @@ public class VillageScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(left + artX * scale, top + artY * scale, 0);
         g.pose().scale(scale, scale, 1);
+        RenderSystem.enableBlend();
         g.blit(tex, 0, 0, 0, 0, w, h, w, h);
         g.pose().popPose();
     }
