@@ -154,8 +154,7 @@ public class VillagePicker {
         var source = level.getChunkSource();
         int y = source.getGenerator().getBaseHeight(pos.getX(), pos.getZ(),
                 Heightmap.Types.WORLD_SURFACE_WG, level, source.randomState());
-        return source.getGenerator().getBiomeSource()
-                .getNoiseBiome(pos.getX() >> 2, y >> 2, pos.getZ() >> 2, source.randomState().sampler())
+        return level.getUncachedNoiseBiome(pos.getX() >> 2, y >> 2, pos.getZ() >> 2)
                 .unwrapKey().map(key -> key.identifier())
                 .orElse(Identifier.withDefaultNamespace("plains"));
     }
@@ -169,6 +168,9 @@ public class VillagePicker {
         int total = 0;
         for (StructureSet.StructureSelectionEntry entry : list) total += entry.weight();
         boolean single = list.size() == 1;
+        // 26.3 needs a climate sampler to check the biome of a structure
+        var sampler = level.getChunkSource().randomState().createClimateSampler(
+                net.minecraft.world.level.levelgen.densityfunction.SamplerContext.builder().enableCaches().build());
         while (!list.isEmpty()) {
             int index = 0;
             if (!single) {
@@ -184,7 +186,7 @@ public class VillagePicker {
             Structure structure = entry.structure().value();
             if (structure.generate(entry.structure(), level.dimension(), level.registryAccess(), level.getChunkSource().getGenerator(),
                     level.getChunkSource().getGenerator().getBiomeSource(),
-                    level.getChunkSource().randomState(), level.getStructureManager(),
+                    sampler, level.getChunkSource().randomState(), level.getStructureTemplateManager(),
                     gen.getLevelSeed(), chunk, 0, level, structure.biomes()::contains).isValid()) {
                 return entry.structure();
             }
