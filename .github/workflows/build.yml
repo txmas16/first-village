@@ -31,10 +31,11 @@ jobs:
             if unzip -l "$j" 2>/dev/null | grep -q 'net/minecraft/client/gui/Gui.class'; then JAR="$j"; break; fi
           done
           echo "JAR=$JAR"
-          for c in client.gui.Gui client.gui.GuiGraphicsExtractor client.gui.components.AbstractButton \
-                   client.gui.screens.Screen world.level.levelgen.structure.Structure world.level.ChunkPos \
-                   server.level.ServerLevel world.level.gamerules.GameRules world.level.StructureManager; do
-            javap -cp "$JAR" net.minecraft.$c || true
+          for c in world.level.levelgen.structure.Structure world.level.levelgen.RandomState \
+                   server.MinecraftServer server.level.ServerLevel world.level.chunk.ChunkGenerator \
+                   world.level.biome.BiomeSource 'world.level.biome.Climate$Sampler'; do
+            echo "=== $c"
+            javap -cp "$JAR" "net.minecraft.$c" | grep -iE "class|interface|generate\(|sampler|structure|template|biome" || true
           done
 
       - uses: actions/upload-artifact@v4
